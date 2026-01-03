@@ -1,0 +1,9 @@
+---
+# Main entry point for the shared_folder role.
+# We split host-side and VM-side tasks for clarity and separation of concerns.
+
+- name: Run host-side tasks (WSL → /mnt/c)
+  ansible.builtin.include_tasks: host.yml
+
+- name: Run VM-side tasks (inside Windows VM)
+  ansible.builtin.include_tasks: vm.yml

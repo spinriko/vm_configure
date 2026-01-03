@@ -1,0 +1,7 @@
+---
+- name: Ensure shared folder exists on host
+  ansible.builtin.file:
+    path: "{{ share_path_host }}"
+    state: directory
+    mode: '0755'
+  delegate_to: localhost

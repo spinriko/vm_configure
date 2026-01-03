@@ -1,0 +1,5 @@
+---
+- name: restart_smb
+  ansible.windows.win_service:
+    name: lanmanserver
+    state: restarted

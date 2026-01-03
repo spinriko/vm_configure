@@ -1,0 +1,25 @@
+---
+# Path on the Windows host (seen from WSL)
+share_path_host: "/mnt/c/SharedFolder"
+
+# Path inside the Windows VM
+share_path_vm: "C:\\SharedFolder"
+
+# SMB share name
+share_name: "SharedFolder"
+
+# Share description
+share_description: "Shared folder"
+
+# Drive letter to map inside VM
+share_drive_letter: "Z:"
+
+# Share permissions
+share_full_access:
+  - "Everyone"
+
+share_read_access: []
+share_change_access: []
+
+# Hostname of the Windows host (used for net use)
+host_name: "{{ ansible_host }}"

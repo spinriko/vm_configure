@@ -1,0 +1,46 @@
+# -------------------------
+# Python / Ansible venv
+# -------------------------
+ansible_venv/
+*.pyc
+__pycache__/
+
+# -------------------------
+# VS Code settings
+# -------------------------
+.vscode/
+*.code-workspace
+
+# -------------------------
+# Ansible artifacts
+# -------------------------
+*.retry
+*.log
+
+# -------------------------
+# WSL / Linux noise
+# -------------------------
+.DS_Store
+Thumbs.db
+.cache/
+tmp/
+*.swp
+*.swo
+
+# -------------------------
+# SSH keys (never commit)
+# -------------------------
+*.pem
+*.pub
+id_rsa
+id_rsa.pub
+id_ecdsa
+id_ecdsa.pub
+id_ed25519
+id_ed25519.pub
+
+# -------------------------
+# Proton Drive / OneDrive sync noise
+# -------------------------
+*.tmp
+*.partial

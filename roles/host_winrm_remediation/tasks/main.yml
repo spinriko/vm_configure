@@ -1,0 +1,49 @@
+---
+# ---------------------------------------------------------
+# 1. Ensure WinRM service is running and enabled
+# ---------------------------------------------------------
+- name: Ensure WinRM service is running
+  ansible.windows.win_service:
+    name: WinRM
+    state: started
+
+- name: Ensure WinRM service is set to automatic
+  ansible.windows.win_service:
+    name: WinRM
+    start_mode: auto
+
+# ---------------------------------------------------------
+# 2. Ensure HTTP listener exists on port 5985
+# ---------------------------------------------------------
+- name: Check existing WinRM listeners
+  ansible.windows.win_shell: |
+    winrm enumerate winrm/config/listener
+  register: winrm_listeners
+
+- name: Create WinRM HTTP listener if missing
+  ansible.windows.win_shell: |
+    winrm create winrm/config/Listener?Address=*+Transport=HTTP
+  when: "'Transport = HTTP' not in winrm_listeners.stdout"
+
+# ---------------------------------------------------------
+# 3. Ensure Basic authentication is enabled
+# ---------------------------------------------------------
+- name: Enable Basic authentication for WinRM
+  ansible.windows.win_shell: |
+    winrm set winrm/config/service/auth '@{Basic="true"}'
+
+# ---------------------------------------------------------
+# 4. Ensure firewall rules allow WinRM
+# ---------------------------------------------------------
+- name: Enable Windows Remote Management firewall rules
+  ansible.windows.win_shell: |
+    netsh advfirewall firewall set rule group="Windows Remote Management" new enable=yes
+
+# ---------------------------------------------------------
+# 5. Final validation — ensure WinRM is reachable
+# ---------------------------------------------------------
+- name: Validate WinRM connectivity after remediation
+  ansible.builtin.wait_for:
+    host: "{{ ansible_host | default('127.0.0.1') }}"
+    port: "{{ ansible_port | default(5985) }}"
+    timeout: 10

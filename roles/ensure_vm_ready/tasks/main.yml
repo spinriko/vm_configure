@@ -1,0 +1,28 @@
+---
+# Ensure the VM is running and has an IP before SSH bootstrap
+
+- name: Check if VM exists
+  ansible.windows.win_shell: |
+    Get-VM -Name "{{ vm_name }}" | Select-Object -ExpandProperty State
+  register: vm_state
+  failed_when: vm_state.stdout_lines | length == 0
+
+- name: Start VM if it is off
+  ansible.windows.win_shell: |
+    Start-VM -Name "{{ vm_name }}"
+  when: "'Off' in vm_state.stdout"
+
+- name: Wait for VM to report an IP address
+  ansible.windows.win_shell: |
+    $ip = (Get-VMNetworkAdapter -VMName "{{ vm_name }}").IPAddresses |
+    Where-Object { $_ -match '\d+\.\d+\.\d+\.\d+' }
+    if ($ip) { Write-Output $ip }
+  register: vm_ip
+  retries: 10
+  delay: 10
+  until: vm_ip.stdout_lines | length > 0
+
+- name: Set VM IP fact for later roles
+  ansible.builtin.set_fact:
+    vm_ip_address: "{{ vm_ip.stdout_lines[0] }}"
+

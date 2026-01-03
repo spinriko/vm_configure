@@ -1,0 +1,29 @@
+---
+# roles/host_winrm_preflight/tasks/main.yml
+
+- name: Preflight — test WinRM connectivity with JSON-safe output
+  win_shell: |
+    try {
+        $result = Test-NetConnection -ComputerName $env:COMPUTERNAME -Port 5985 -WarningAction SilentlyContinue
+        if ($result.TcpTestSucceeded) {
+            Write-Output '{"reachable": true}'
+        } else {
+            Write-Output '{"reachable": false}'
+        }
+    } catch {
+        Write-Output '{"reachable": false}'
+    }
+  register: winrm_test_raw
+  changed_when: false
+
+- name: Parse WinRM test result
+  set_fact:
+    winrm_test: "{{ winrm_test_raw.stdout | from_json }}"
+
+- name: Mark preflight failure if unreachable
+  set_fact:
+    winrm_preflight_failed: "{{ not winrm_test.reachable }}"
+
+- name: Debug preflight result
+  debug:
+    msg: "WinRM reachable: {{ winrm_test.reachable }}"

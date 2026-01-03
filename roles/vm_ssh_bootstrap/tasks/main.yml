@@ -1,0 +1,69 @@
+---
+# 1. Detect whether OpenSSH Server is installed
+- name: Check if OpenSSH Server is installed
+  ansible.windows.win_powershell:
+    script: |
+      $cap = Get-WindowsCapability -Online | Where-Object Name -like 'OpenSSH.Server*'
+      if ($cap.State -eq 'Installed') {
+        Write-Output "installed"
+      } else {
+        Write-Output "absent"
+      }
+  register: ssh_capability
+  changed_when: false
+
+
+# 2. Install OpenSSH Server if missing
+- name: Install OpenSSH Server capability
+  ansible.windows.win_powershell:
+    script: |
+      Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0
+  when: ssh_capability.output | trim != 'installed'
+
+
+
+# 3. Ensure sshd service is enabled and running
+- name: Ensure OpenSSH service is enabled and running
+  ansible.windows.win_service:
+    name: sshd
+    start_mode: auto
+    state: started
+
+
+# 4. Open firewall for SSH
+- name: Enable built-in OpenSSH firewall rule
+  ansible.windows.win_powershell:
+    script: |
+      Enable-NetFirewallRule -DisplayName 'OpenSSH-Server-In-TCP'
+
+
+
+# 5. Ensure PasswordAuthentication is enabled in sshd_config
+- name: Ensure password authentication is enabled
+  ansible.windows.win_powershell:
+    script: |
+      $path = 'C:\ProgramData\ssh\sshd_config'
+      $content = Get-Content $path
+      $updated = $false
+
+      $newContent = $content | ForEach-Object {
+        if ($_ -match '^\s*#?\s*PasswordAuthentication') {
+          $updated = $true
+          'PasswordAuthentication yes'
+        } else {
+          $_
+        }
+      }
+
+      if (-not $updated) {
+        Add-Content -Path $path -Value 'PasswordAuthentication yes'
+      } else {
+        Set-Content -Path $path -Value $newContent
+      }
+
+
+# 6. Restart sshd to apply config
+- name: Restart SSHD to apply config
+  ansible.windows.win_service:
+    name: sshd
+    state: restarted

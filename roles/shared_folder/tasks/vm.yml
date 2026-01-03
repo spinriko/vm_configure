@@ -1,0 +1,25 @@
+---
+# Ensure the directory exists inside the VM
+- name: Ensure share directory exists inside VM
+  ansible.windows.win_file:
+    path: "{{ share_path_vm }}"
+    state: directory
+
+# Create or update the SMB share inside the VM
+- name: Create or update SMB share inside VM
+  ansible.windows.win_share:
+    name: "{{ share_name }}"
+    path: "{{ share_path_vm }}"
+    description: "{{ share_description }}"
+    full: "{{ share_full_access | join(',') }}"
+    read: "{{ share_read_access | join(',') }}"
+    change: "{{ share_change_access | join(',') }}"
+    state: present
+
+
+# Map the network drive inside the VM
+- name: Map network drive inside VM
+  ansible.windows.win_command: >
+    net use {{ share_drive_letter }} "\\{{ host_name }}\{{ share_name }}" /persistent:no
+  args:
+    creates: "{{ share_drive_letter }}\\"

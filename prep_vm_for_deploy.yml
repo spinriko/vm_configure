@@ -1,0 +1,118 @@
+---
+# 0. Discovery: figure out the Windows host IP as seen from WSL
+
+- name: Discover Windows host IP from WSL
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Get WSL default gateway (Windows host IP)
+      ansible.builtin.command: bash -lc "ip route | awk '/default/ {print $3}'"
+      register: wsl_gateway
+      changed_when: false
+
+    - name: Fail if WSL gateway was not detected
+      ansible.builtin.fail:
+        msg: "Could not detect WSL default gateway (Windows host IP). ip route output: {{ wsl_gateway.stdout | default('') }}"
+      when: wsl_gateway.stdout | trim == ""
+
+    - name: Expose Windows host IP as a fact on localhost
+      ansible.builtin.set_fact:
+        windows_host_ip: "{{ wsl_gateway.stdout | trim }}"
+
+    - name: Show discovered Windows host IP
+      ansible.builtin.debug:
+        msg: "Windows host (from WSL) is {{ windows_host_ip }}"
+
+
+# 1. Optional syntax-only "check mode" validation play
+
+- name: Syntax validation only (check mode)
+  hosts: localhost
+  gather_facts: false
+  pre_tasks:
+    - name: Stop early if running in check mode
+      ansible.builtin.meta: end_play
+      when: not ansible_check_mode | default(false)
+
+  tasks:
+    - name: Report that syntax validation is complete
+      ansible.builtin.debug:
+        msg: "Playbook loaded successfully; check mode syntax validation only."
+
+
+# 2. Preflight WinRM on the Hyper-V host
+
+- name: Preflight — verify host WinRM
+  hosts: hyperv_host
+  gather_facts: false
+  vars:
+    ansible_host: "{{ hostvars['localhost'].windows_host_ip }}"
+  pre_tasks:
+    - name: Stop this play in check mode
+      ansible.builtin.meta: end_play
+      when: ansible_check_mode | default(false)
+
+  roles:
+    - role: host_winrm_preflight
+
+
+# 3. Remediate WinRM if preflight failed
+
+- name: Remediate WinRM and ensure host is ready
+  hosts: hyperv_host
+  gather_facts: false
+  vars:
+    ansible_host: "{{ hostvars['localhost'].windows_host_ip }}"
+  pre_tasks:
+    - name: Stop this play in check mode
+      ansible.builtin.meta: end_play
+      when: ansible_check_mode | default(false)
+
+  tasks:
+    - name: Run WinRM remediation when preflight failed
+      ansible.builtin.include_role:
+        name: host_winrm_remediate
+      when: hostvars[inventory_hostname].winrm_preflight_failed | default(false)
+
+    - name: Re-run WinRM preflight after remediation
+      ansible.builtin.include_role:
+        name: host_winrm_preflight
+      when: hostvars[inventory_hostname].winrm_preflight_failed | default(false)
+
+    - name: Fail if WinRM is still not reachable after remediation
+      ansible.builtin.fail:
+        msg: "WinRM is still unreachable on {{ ansible_host }} after remediation."
+      when: hostvars[inventory_hostname].winrm_preflight_failed | default(false)
+
+
+# 4. Ensure the VM is ready (runs on Hyper-V host via WinRM)
+
+- name: Ensure VM is ready
+  hosts: hyperv_host
+  gather_facts: false
+  vars:
+    ansible_host: "{{ hostvars['localhost'].windows_host_ip }}"
+  pre_tasks:
+    - name: Stop if WinRM preflight failed
+      ansible.builtin.fail:
+        msg: "Cannot continue — WinRM preflight failed."
+      when: hostvars[inventory_hostname].winrm_preflight_failed | default(false)
+
+    - name: Stop this play in check mode
+      ansible.builtin.meta: end_play
+      when: ansible_check_mode | default(false)
+
+  roles:
+    - role: ensure_vm_ready
+    - role: vm_ssh_bootstrap
+    - role: shared_folder
+
+
+# 5. Final recap
+
+- name: Deployment complete
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - debug:
+        msg: "VM is ready, SSH is bootstrapped, shared folder is configured, and the host is WinRM-ready."
